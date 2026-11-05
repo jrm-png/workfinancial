@@ -147,21 +147,6 @@ public function store(Request $request)
         return view('plans.show', compact('form'));
     }
 
-//     public function exportPdf($id)
-//     {
-//         $form = Form::with(['workPlans', 'financialPlans', 'user.department'])->findOrFail($id);
-        
-//         // We use a separate simplified view for the PDF to ensure it looks good on paper
-//         $pdf = Pdf::loadView('plans.pdf', compact('form'))->setPaper('a4', 'landscape');
-//         return $pdf->download('Annual_Plan_'.$form->form_ref.'.pdf');
-
-//         // Example logic in Controller/Export
-// $totals = FinancialPlan::where('year', $year)
-//             ->selectRaw('r_center, SUM(amount) as total')
-//             ->groupBy('r_center')
-//             ->get();
-//     }
-
 
 
 public function settings()
@@ -252,12 +237,10 @@ public function generatePdf(Request $request)
     //   OPERATING DEPARTMENT & ALL CENTERS FILTER HANDLING
     if ($center !== 'ALL') {
         if (str_contains($center, ',')) {
-            // Kapag pinili ang "-- ALL UNDER [DEPT] --", gagawin nating array ang string list
             $centersArray = explode(',', $center);
             $wpQuery->whereIn('r_center', $centersArray);
             $fpQuery->whereIn('r_center', $centersArray);
         } else {
-            // Kapag isang indibidwal na Responsibility Center lang ang pinili
             $wpQuery->where('r_center', $center);
             $fpQuery->where('r_center', $center);
         }
@@ -358,7 +341,6 @@ public function generatePdf(Request $request)
         'app_name' => $request->sig_app_name, 'app_pos' => $request->sig_app_pos,
     ];
 
-    // Para sa dynamic tracker calculation ng Summary Table na nasa pinakababa ng pdf_template blade mo:
     if (!isset($data['rcTotalsTracker'])) {
         $data['rcTotalsTracker'] = $financials ?? collect();
     }
