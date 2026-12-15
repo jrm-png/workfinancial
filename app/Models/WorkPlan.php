@@ -30,6 +30,7 @@ class WorkPlan extends Model
     'attachments',
     'comments',
     'sort_order',
+    'percentage',
 ];
 
 protected $casts = [

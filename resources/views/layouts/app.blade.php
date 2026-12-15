@@ -218,9 +218,11 @@
                 <span class="nav-text">View Financial Plans</span>
             </a>
 
+            <div class="sidebar-section">Export</div>
+
             <a href="{{ route('plans.export.view') }}" class="nav-link">
                 <i class="fas fa-file-pdf"></i>
-                <span class="nav-text">PDF Export</span>
+                <span class="nav-text">Export to PDF</span>
             </a>
 
            @if(auth()->user()->isAdmin() || auth()->user()->role === 'MONITOR')

@@ -1,10 +1,4 @@
 @php
-    $isEdit = isset($form);
-    $action = $isEdit ? route('plans.update', $form->id) : route('plans.store');
-    $workplans = $isEdit ? $form->workPlans : [new \App\Models\WorkPlan];
-@endphp
-
-@php
     $isEdit = isset($form) && !isset($isCopy);
     $isCopyMode = isset($isCopy) && $isCopy;
     
@@ -87,8 +81,8 @@
         <div style="margin-bottom: 30px; display: flex; justify-content: space-between; align-items: center;">
             <h1 style="border-left: 5px solid #2563eb; padding-left: 20px; font-size: 28px; font-weight: 800; margin: 0;">{{ $isEdit ? 'Update Plan' : 'Prepare Plan' }}</h1>
             <a href="{{ route('plans.copy.search') }}" class="btn-add" style="background: #0284c7; text-decoration: none; display: inline-flex; align-items: center; gap: 8px;">
-    <i class="fas fa-copy"></i> Copy Existing Plan
-</a>
+                <i class="fas fa-copy"></i> Copy Existing Plan
+            </a>
             <div style="width: 200px;">
                 <label class="form-label">Planning Year</label>
                 <select name="year" class="form-input select2-tags" required>
@@ -105,7 +99,6 @@
                 </select>
             </div>
         </div>
-        
 
         <div class="section-card">
             <div style="background: #f8fafc; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #e2e8f0;">
@@ -137,7 +130,6 @@
                         </select>
                     </div>
 
-                    
                     <div>
                         <label class="form-label">Major Program</label>
                         <select id="master_program" name="common_wp[major_program]" class="form-input select2-tags" required onchange="syncProgram(this.value)">
@@ -168,7 +160,12 @@
 
             <div id="wp-wrapper">
                 @foreach($workplans as $index => $wp)
+                @php
+                    $isPercent = (int) ($wp->percentage ?? 0) === 1 || ($wp->unit_type ?? 'number') === 'percent';
+                @endphp
                 <div class="repeater-item" data-index="{{ $index }}">
+                    <input type="hidden" name="workplans[{{$index}}][percentage]" class="percentage-flag-input" value="{{ $isPercent ? 1 : 0 }}">
+
                     <div class="grid-2">
                         <div>
                             <label class="form-label">Strategic Initiative #<span class="init-number">{{ $index + 1 }}</span></label>
@@ -179,7 +176,7 @@
 
                     <div style="margin-bottom: 15px;">
                         <label class="form-label">Remarks</label>
-                        <input type="text" name="workplans[{{$index}}][remarks]" class="form-input">
+                        <input type="text" name="workplans[{{$index}}][remarks]" value="{{ $wp->remarks ?? '' }}" class="form-input">
                     </div>
 
                     <div class="target-box">
@@ -191,8 +188,8 @@
                             <input type="text" name="workplans[{{$index}}][q4]" value="{{ $wp->q4 }}" class="form-input target-input" placeholder="Q4" oninput="formatTarget(this)">
                         </div>
                         <div style="margin-top: 10px; font-size: 12px;">
-                            <label><input type="radio" name="workplans[{{$index}}][unit_type]" value="number" class="unit-toggle" {{ $wp->unit_type != 'percent' ? 'checked' : '' }} onclick="reformatAllTargets(this)"> Whole Number</label>
-                            <label style="margin-left: 15px;"><input type="radio" name="workplans[{{$index}}][unit_type]" value="percent" class="unit-toggle" {{ $wp->unit_type == 'percent' ? 'checked' : '' }} onclick="reformatAllTargets(this)"> Percentage (%)</label>
+                            <label><input type="radio" name="workplans[{{$index}}][unit_type]" value="number" class="unit-toggle" {{ !$isPercent ? 'checked' : '' }} onclick="reformatAllTargets(this)"> Whole Number</label>
+                            <label style="margin-left: 15px;"><input type="radio" name="workplans[{{$index}}][unit_type]" value="percent" class="unit-toggle" {{ $isPercent ? 'checked' : '' }} onclick="reformatAllTargets(this)"> Percentage (%)</label>
                         </div>
                     </div>
 
@@ -356,7 +353,7 @@
 
     $(document).ready(function() {
         initSelect2();
-        updateSummary(); // I-run kapag naka-edit mode para magpakita agad ang summary data
+        updateSummary();
     });
 
     // --- INITIATIVE LOGIC ---
@@ -366,6 +363,7 @@
         
         const html = `
             <div class="repeater-item" data-index="${newIndex}">
+                <input type="hidden" name="workplans[${newIndex}][percentage]" class="percentage-flag-input" value="0">
                 <div class="grid-2">
                     <div><label class="form-label">Strategic Initiative #<span class="init-number"></span></label>
                     <textarea name="workplans[${newIndex}][strategic_initiatives]" class="form-input initiative-text" rows="2" oninput="syncProject(this)"></textarea></div>
@@ -438,7 +436,15 @@
     }
 
     function reformatAllTargets(radio) {
+        const item = radio.closest('.repeater-item');
         const box = radio.closest('.target-box');
+        const isPercent = box.querySelector('.unit-toggle[value="percent"]').checked ? 1 : 0;
+
+        const pctFlag = item.querySelector('.percentage-flag-input');
+        if (pctFlag) {
+            pctFlag.value = isPercent;
+        }
+
         box.querySelectorAll('.target-input').forEach(input => formatTarget(input));
     }
 
@@ -581,7 +587,6 @@
         }
     }
 
-    // --- REMOVED THE BREAKING LOGIC FROM VALUE RETRIEVAL TO MAKE SURE CALCULATION IS STABLE ---
     function updateSummary() {
         const summaryBody = document.getElementById('summary-body');
         if (!summaryBody) return;
@@ -622,8 +627,6 @@
       
     // --- FINAL SYNC & SUBMIT ---
     document.getElementById('planForm').onsubmit = function() {
-        
-        // ⭐ FORCE ENABLE ALL DISABLED SELECT BOXES SO LARAVEL CAN CAPTURE THE DATA
         document.querySelectorAll('.fin-program-select').forEach(select => {
             select.disabled = false;
         });

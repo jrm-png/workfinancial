@@ -185,8 +185,12 @@
             <!-- Initiatives Wrapper Container -->
             <div id="wp-wrapper">
                 @foreach($workPlans as $index => $wp)
+                @php
+                    $isPercent = (int) ($wp->percentage ?? 0) === 1 || ($wp->unit_type ?? 'number') === 'percent';
+                @endphp
                 <div class="repeater-item" data-index="{{ $index }}">
                     <input type="hidden" name="workplans[{{$index}}][id]" value="{{ $wp->id }}">
+                    <input type="hidden" name="workplans[{{$index}}][percentage]" class="percentage-flag-input" value="{{ $isPercent ? 1 : 0 }}">
 
                     <!-- Collapsible Header & Action Control Toolbar -->
                     <div class="initiative-header">
@@ -199,22 +203,18 @@
                         </div>
 
                         <div style="display:flex; gap: 6px; align-items:center;">
-                            <!-- Insert Initiative Below Button -->
                             <button type="button" class="btn-action" onclick="insertInitiativeAt({{ $index }})" title="Insert Initiative Below">
                                 <i class="fas fa-plus-circle" style="color:#10b981;"></i> Insert Below
                             </button>
-                            <!-- Rearrange Up & Down Buttons -->
                             <button type="button" class="btn-action" onclick="moveInitiativeUp(this)" title="Move Initiative Up">
                                 <i class="fas fa-arrow-up"></i>
                             </button>
                             <button type="button" class="btn-action" onclick="moveInitiativeDown(this)" title="Move Initiative Down">
                                 <i class="fas fa-arrow-down"></i>
                             </button>
-                            <!-- Accordion Toggle Button -->
                             <button type="button" class="btn-action" onclick="toggleCollapse(this)" title="Collapse/Expand">
                                 <i class="fas fa-chevron-up toggle-icon"></i> <span class="toggle-text">Collapse</span>
                             </button>
-                            <!-- Delete Initiative Button -->
                             <button type="button" class="btn-remove remove-initiative-btn" onclick="removeInitiativeBlock(this)">
                                 <i class="fas fa-trash-alt"></i> Remove
                             </button>
@@ -250,8 +250,8 @@
                             </div>
                             <div style="margin-top: 10px; display:flex; justify-content:space-between; align-items:center;">
                                 <div style="font-size: 12px;">
-                                    <label><input type="radio" name="workplans[{{$index}}][unit_type]" value="number" class="unit-toggle" {{ $wp->unit_type != 'percent' ? 'checked' : '' }} onclick="reformatAllTargets(this)"> Whole Number</label>
-                                    <label style="margin-left: 15px;"><input type="radio" name="workplans[{{$index}}][unit_type]" value="percent" class="unit-toggle" {{ $wp->unit_type == 'percent' ? 'checked' : '' }} onclick="reformatAllTargets(this)"> Percentage (%)</label>
+                                    <label><input type="radio" name="workplans[{{$index}}][unit_type]" value="number" class="unit-toggle" {{ !$isPercent ? 'checked' : '' }} onclick="reformatAllTargets(this)"> Whole Number</label>
+                                    <label style="margin-left: 15px;"><input type="radio" name="workplans[{{$index}}][unit_type]" value="percent" class="unit-toggle" {{ $isPercent ? 'checked' : '' }} onclick="reformatAllTargets(this)"> Percentage (%)</label>
                                 </div>
                                 <div style="font-weight:700; color:#1e40af; font-size:13px;">
                                     Total Target: <span class="total-target-val">0</span>
@@ -275,11 +275,9 @@
                                     <div class="fin-row" style="background:white; padding:15px; border-radius:8px; margin-bottom:10px; border:1px solid #d1fae5;">
                                         <input type="hidden" name="workplans[{{$index}}][financials][{{$fIndex}}][id]" value="{{ $fp->id }}">
                                         
-                                        <!-- Initiative Assignment Re-Assign Dropdown -->
                                         <div style="background:#f0fdf4; padding:8px 12px; border-radius:6px; margin-bottom:12px; border:1px dashed #a7f3d0; display:flex; align-items:center; justify-content:space-between;">
                                             <span style="font-weight:600; font-size:12px; color:#047857;"><i class="fas fa-exchange-alt"></i> Assigned Initiative:</span>
                                             <select class="form-input init-reassign-select" style="width: auto; padding: 4px 8px; font-size: 12px;" onchange="reassignFinancialRow(this)">
-                                            
                                             </select>
                                         </div>
 
@@ -360,7 +358,6 @@
                                 @endforelse
                             </div>
                             
-                            <!-- Initiative Budget Subtotal Box -->
                             <div class="totals-display-box">
                                 <span>Subtotal Initiative Budget:</span>
                                 <span class="total-budget-val">PHP 0.00</span>
@@ -403,7 +400,6 @@
             <button type="button" class="btn-add" onclick="addInitiativeBlock()">+ Add New Initiative</button>
         </div>
 
- 
         <div class="section-card">
             <h3 style="margin-top:0; color:#1e293b; font-weight:800; border-bottom:2px solid #f1f5f9; padding-bottom:10px;">
                 <i class="fas fa-calculator" style="color:#2563eb;"></i> Budgetary Summary Consolidation
@@ -432,12 +428,10 @@
         <div class="sticky-bar">
             <button type="button" onclick="closeEditModal()" style="background:#e2e8f0; color:#475569; border:none; padding:12px 20px; border-radius:8px; font-weight:600; cursor:pointer;">Cancel</button>
             
-            <!-- Save Button -->
             <button type="button" id="btnSaveDraft" onclick="saveInPlace('{{ $saveAction }}')" style="background:#059669; color:white; border:none; padding:12px 25px; border-radius:8px; font-weight:700; cursor:pointer; box-shadow: 0 4px 6px -1px rgba(5,150,105,0.2);">
                 <i class="fas fa-save"></i> Save (Stay on Page)
             </button>
 
-            <!-- Submit Button (Saves and redirects) -->
             <button type="submit" style="background:#2563eb; color:white; border:none; padding:12px 30px; border-radius:8px; font-weight:700; cursor:pointer; box-shadow: 0 4px 6px -1px rgba(37,99,235,0.2);">
                 <i class="fas fa-paper-plane"></i> Submit Plan
             </button>
@@ -485,7 +479,6 @@
         });
     }
 
-    /* --- Collapsible Accordion Logic --- */
     function toggleCollapse(btn) {
         const body = btn.closest('.repeater-item').querySelector('.initiative-body');
         const icon = btn.querySelector('.toggle-icon');
@@ -502,7 +495,6 @@
         }
     }
 
-    /* --- Initiative Rearrangement Logic --- */
     function moveInitiativeUp(btn) {
         const item = btn.closest('.repeater-item');
         const prev = item.previousElementSibling;
@@ -533,19 +525,18 @@
         reindexInitiatives();
     }
 
-    /* --- Deep Re-index Array Names, Labels, and Attributes --- */
     function reindexInitiatives() {
         const items = document.querySelectorAll('#wp-wrapper .repeater-item');
         
         items.forEach((item, idx) => {
             item.dataset.index = idx;
-            
-            // Update Title Badge
             item.querySelector('.init-number').innerText = idx + 1;
 
-            // 1. Re-index main workplan hidden ID & inputs
             const hiddenId = item.querySelector('input[type="hidden"][name*="[id]"]');
             if (hiddenId) hiddenId.name = `workplans[${idx}][id]`;
+
+            const pctFlag = item.querySelector('.percentage-flag-input');
+            if (pctFlag) pctFlag.name = `workplans[${idx}][percentage]`;
 
             const initText = item.querySelector('.initiative-text');
             if (initText) {
@@ -560,7 +551,6 @@
             const remarksInput = item.querySelector('input[name*="[remarks]"]');
             if (remarksInput) remarksInput.name = `workplans[${idx}][remarks]`;
 
-            // 2. Re-index Quarterly Targets & Radios
             item.querySelectorAll('.target-input').forEach((input, tIdx) => {
                 input.name = `workplans[${idx}][q${tIdx + 1}]`;
             });
@@ -569,12 +559,10 @@
                 radio.name = `workplans[${idx}][unit_type]`;
             });
 
-            // 3. Re-index File Inputs & Attachments
             const fileInput = item.querySelector('input[type="file"]');
             if (fileInput) {
                 fileInput.name = `workplans[${idx}][attachments][]`;
                 fileInput.id = `file-input-${idx}`;
-                // Update onclick trigger on upload button
                 const uploadBtn = item.querySelector('.file-section button');
                 if (uploadBtn) uploadBtn.setAttribute('onclick', `document.getElementById('file-input-${idx}').click()`);
             }
@@ -586,20 +574,17 @@
                 existInput.name = `workplans[${idx}][existing_attachments][]`;
             });
 
-            // 4. Re-index Inner Financial Rows
             const finContainer = item.querySelector('.fin-rows-container');
             finContainer.id = `fin-container-${idx}`;
             
             finContainer.querySelectorAll('.fin-row').forEach((fRow, fIdx) => {
                 fRow.querySelectorAll('input, select, textarea').forEach(el => {
                     if (el.name) {
-                        // Update any workplans[X][financials][Y][field] pattern to current [idx] and [fIdx]
                         el.name = el.name.replace(/workplans\[\d+\]\[financials\]\[\d+\]/, `workplans[${idx}][financials][${fIdx}]`);
                     }
                 });
             });
 
-            // 5. Update Insert Below button index parameter
             const insertBtn = item.querySelector('button[onclick*="insertInitiativeAt"]');
             if (insertBtn) insertBtn.setAttribute('onclick', `insertInitiativeAt(${idx})`);
         });
@@ -610,13 +595,11 @@
         updateSummary();
     }
 
-    /* --- Reassign Budget Row to Different Initiative --- */
     function updateReassignDropdowns() {
         const items = document.querySelectorAll('#wp-wrapper .repeater-item');
         
         items.forEach((item, currentIdx) => {
             item.querySelectorAll('.init-reassign-select').forEach(select => {
-                const currentVal = select.value !== "" ? select.value : currentIdx;
                 select.innerHTML = '';
                 
                 items.forEach((targetItem, targetIdx) => {
@@ -667,6 +650,7 @@
         return `
         <div class="repeater-item" data-index="${nextIdx}">
             <input type="hidden" name="workplans[${nextIdx}][id]" value="">
+            <input type="hidden" name="workplans[${nextIdx}][percentage]" class="percentage-flag-input" value="0">
             
             <div class="initiative-header">
                 <div class="initiative-title-badge">
@@ -842,7 +826,6 @@
         const item = target.closest('.repeater-item');
         item.querySelectorAll('.fin-project-input').forEach(el => el.value = target.value);
         
-        // Sync badge title text
         const titleVal = target.value;
         item.querySelector('.header-initiative-title').innerText = titleVal ? (titleVal.substring(0, 35) + '...') : '';
         
@@ -850,7 +833,6 @@
         updateSummary();
     }
 
-    /* --- Summary & Subtotals Calculations --- */
     function calculateTotals() {
         document.querySelectorAll('#wp-wrapper .repeater-item').forEach(item => {
             const unitType = item.querySelector('.unit-toggle:checked')?.value;
@@ -901,7 +883,6 @@
                     </tr>`);
             });
 
-            // Update subtotal display per initiative
             const subtotalBox = item.querySelector('.total-budget-val');
             if (subtotalBox) subtotalBox.innerText = `PHP ${initiativeSubtotal.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
         });
@@ -927,6 +908,13 @@
 
     function reformatAllTargets(radio) {
         const row = radio.closest('.repeater-item');
+        const isPercent = row.querySelector('.unit-toggle[value="percent"]')?.checked ? 1 : 0;
+
+        const pctFlag = row.querySelector('.percentage-flag-input');
+        if (pctFlag) {
+            pctFlag.value = isPercent;
+        }
+
         row.querySelectorAll('.target-input').forEach(input => {
             let cleanVal = input.value.replace(/[^0-9.]/g, '');
             input.value = cleanVal;
@@ -957,12 +945,10 @@
         });
     }
 
-    /* --- Save without page redirection via AJAX --- */
     function saveInPlace(saveUrl) {
         const form = document.getElementById('planForm');
         document.getElementById('formStatus').value = 'pending';
 
-        // Bind files from queue to file inputs
         Object.keys(fileQueue).forEach(idx => {
             const dt = new DataTransfer();
             fileQueue[idx].forEach(file => dt.items.add(file));
