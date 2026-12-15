@@ -33,16 +33,16 @@ public function store(Request $request)
     }
 
     $status = $request->input('status', 'pending');
-    $apiEndpoint = 'http://54.255.221.225/ReceiverWFP.php'; 
+    $apiEndpoint = 'http://54.255.221.225/ReceiverWFP.php';
 
     try {
         DB::transaction(function () use ($request, $status, $apiEndpoint) {
-            
+
             $form = Form::create([
                 'form_ref'      => 'REF-' . strtoupper(Str::random(8)),
                 'year'          => $request->year,
                 'department_id' => auth()->user()->department_id,
-                'status'        => $status, 
+                'status'        => $status,
                 'created_by'    => auth()->user()->responsibility_center,
             ]);
 
@@ -50,7 +50,7 @@ public function store(Request $request)
 
             if ($request->has('workplans')) {
                 foreach ($request->workplans as $index => $wpData) {
-                    
+
                     if ($status !== 'draft' && empty($wpData['strategic_initiatives'])) continue;
 
                     $currentFilePaths = [];
@@ -61,9 +61,9 @@ public function store(Request $request)
 
                             try {
                                 $response = Http::attach(
-                                    'attachment_file',         
-                                    file_get_contents($file->getRealPath()), 
-                                    $fileName               
+                                    'attachment_file',
+                                    file_get_contents($file->getRealPath()),
+                                    $fileName
                                 )->post($apiEndpoint);
 
                                 if ($response->successful()) {
@@ -81,6 +81,15 @@ public function store(Request $request)
                     $isPercentage = ($unitType === 'percent'
                         || (isset($wpData['percentage']) && (int) $wpData['percentage'] === 1)) ? 1 : 0;
 
+                    $formatQuarterTarget = function ($val) use ($isPercentage) {
+                        $clean = trim(str_replace(',', '', (string) ($val ?? '0')));
+                        if ($clean === '') {
+                            return $isPercentage ? '0%' : 0;
+                        }
+                        $numericPart = rtrim($clean, '%');
+                        return $isPercentage ? $numericPart . '%' : $numericPart;
+                    };
+
                     $workplan = WorkPlan::create([
                         'form_id'               => $form->id,
                         'user_id'               => auth()->id(),
@@ -93,11 +102,11 @@ public function store(Request $request)
                         'success_indicator'     => $wpData['success_indicator'] ?? null,
                         'unit_type'             => $unitType,
                         'percentage'            => $isPercentage,
-                        'q1'                    => str_replace([',', '%'], '', $wpData['q1'] ?? 0),
-                        'q2'                    => str_replace([',', '%'], '', $wpData['q2'] ?? 0),
-                        'q3'                    => str_replace([',', '%'], '', $wpData['q3'] ?? 0),
-                        'q4'                    => str_replace([',', '%'], '', $wpData['q4'] ?? 0),
-                        'status'                => $status, 
+                        'q1'                    => $formatQuarterTarget($wpData['q1'] ?? 0),
+                        'q2'                    => $formatQuarterTarget($wpData['q2'] ?? 0),
+                        'q3'                    => $formatQuarterTarget($wpData['q3'] ?? 0),
+                        'q4'                    => $formatQuarterTarget($wpData['q4'] ?? 0),
+                        'status'                => $status,
                         'year'                  => $request->year,
                         'r_center'              => auth()->user()->responsibility_center,
                         'department'            => auth()->user()->operating_department,
@@ -124,7 +133,7 @@ public function store(Request $request)
                                 'q2'            => $fp['q2'] ?? 0,
                                 'q3'            => $fp['q3'] ?? 0,
                                 'q4'            => $fp['q4'] ?? 0,
-                                'year'          => $request->year,
+                                'year'          =>$request->year,
                                 'r_center'      => auth()->user()->responsibility_center,
                                 'department'    => auth()->user()->operating_department,
                             ]);
@@ -142,59 +151,53 @@ public function store(Request $request)
     return redirect()->route('workplan.list')->with('success', $msg);
 }
 
-public function save(Request $request, $id)
+public function save(Request $request,$id)
 {
-    $form = Form::findOrFail($id);
-    $user = auth()->user();
+    $form = Form::findOrFail($id);$user = auth()->user();
 
-    $role = strtoupper(trim((string) $user->role));
+    $role = strtoupper(trim((string)$user->role));
     $isProtectedRole = in_array($role, ['ADMIN', 'FINANCE', 'MONITOR'], true);
 
-    $status = $request->input('status', 'draft');
-    $apiEndpoint = 'http://54.255.221.225/ReceiverWFP.php';
+    $status = $request->input('status', 'draft');$apiEndpoint = 'http://54.255.221.225/ReceiverWFP.php';
 
     try {
         DB::transaction(function () use (
-            $request,
-            $form,
-            $user,
-            $isProtectedRole,
-            $status,
-            $apiEndpoint
+            $request,$form,
+            $user,$isProtectedRole,
+            $status,$apiEndpoint
         ) {
             $form->update([
                 'year' => $request->year,
                 'status' => $status,
             ]);
 
-            $common = $request->input('common_wp', []);
+            $common =$request->input('common_wp', []);
 
-            $keptWorkplanIds = [];
-            $keptFinancialIds = [];
+            $keptWorkplanIds = [];$keptFinancialIds = [];
 
-            $latestWorkplan = WorkPlan::where('form_id', $form->id)
+            $latestWorkplan = WorkPlan::where('form_id',$form->id)
                 ->orderByDesc('id')
                 ->first();
 
-            $latestFinancial = FinancialPlan::where('form_id', $form->id)
+            $latestFinancial = FinancialPlan::where('form_id',$form->id)
                 ->orderByDesc('id')
                 ->first();
 
-            $defaultUserId = $latestWorkplan->user_id
+            $defaultUserId =$latestWorkplan->user_id
                 ?? $latestFinancial?->user_id
                 ?? $form->created_by
                 ?? $user->id;
 
-            $defaultRCenter = $latestWorkplan->r_center
+            $defaultRCenter =$latestWorkplan->r_center
                 ?? $latestFinancial?->r_center
                 ?? $user->responsibility_center;
 
-            $defaultDepartment = $latestWorkplan->department
+            $defaultDepartment =$latestWorkplan->department
                 ?? $latestFinancial?->department
                 ?? $user->operating_department;
 
             if ($request->has('workplans')) {
-                foreach ($request->input('workplans', []) as $index => $wpData) {
+                foreach ($request->input('workplans', []) as $index =>$wpData) {
                     if (
                         $status !== 'draft'
                         && empty($wpData['strategic_initiatives'])
@@ -205,15 +208,14 @@ public function save(Request $request, $id)
                     $workplan = null;
 
                     if (!empty($wpData['id'])) {
-                        $workplan = WorkPlan::where('form_id', $form->id)
+                        $workplan = WorkPlan::where('form_id',$form->id)
                             ->where('id', $wpData['id'])
                             ->first();
                     }
 
-                    $currentFilePaths = $wpData['existing_attachments'] ?? [];
+                    $currentFilePaths =$wpData['existing_attachments'] ?? [];
 
-                    if (!is_array($currentFilePaths)) {
-                        $currentFilePaths = [];
+                    if (!is_array($currentFilePaths)) {$currentFilePaths = [];
                     }
 
                     if ($request->hasFile("workplans.{$index}.attachments")) {
@@ -228,8 +230,7 @@ public function save(Request $request, $id)
                             try {
                                 $response = Http::attach(
                                     'attachment_file',
-                                    file_get_contents($file->getRealPath()),
-                                    $fileName
+                                    file_get_contents($file->getRealPath()),$fileName
                                 )->post($apiEndpoint);
 
                                 if (!$response->successful()) {
@@ -239,7 +240,7 @@ public function save(Request $request, $id)
                                     );
                                 }
 
-                                $currentFilePaths[] = 'uploads/' . $fileName;
+                                $currentFilePaths[] = 'uploads/' .$fileName;
                             } catch (\Exception $e) {
                                 throw new \Exception(
                                     'ReceiverWFP Error: ' . $e->getMessage()
@@ -248,9 +249,18 @@ public function save(Request $request, $id)
                         }
                     }
 
-                    $unitType = $wpData['unit_type'] ?? 'number';
+                    $unitType =$wpData['unit_type'] ?? 'number';
                     $isPercentage = ($unitType === 'percent'
-                        || (isset($wpData['percentage']) && (int) $wpData['percentage'] === 1)) ? 1 : 0;
+                        || (isset($wpData['percentage']) && (int)$wpData['percentage'] === 1)) ? 1 : 0;
+
+                    $formatQuarterTarget = function ($val) use ($isPercentage) {
+                        $clean = trim(str_replace(',', '', (string) ($val ?? '0')));
+                        if ($clean === '') {
+                            return $isPercentage ? '0%' : 0;
+                        }
+                        $numericPart = rtrim($clean, '%');
+                        return $isPercentage ? $numericPart . '%' :$numericPart;
+                    };
 
                     $workplanData = [
                         'form_id' => $form->id,
@@ -269,11 +279,11 @@ public function save(Request $request, $id)
                             $wpData['success_indicator'] ?? null,
                         'unit_type' => $unitType,
                         'percentage' => $isPercentage,
-                        'q1' => str_replace([',', '%'], '', $wpData['q1'] ?? 0),
-                        'q2' => str_replace([',', '%'], '', $wpData['q2'] ?? 0),
-                        'q3' => str_replace([',', '%'], '', $wpData['q3'] ?? 0),
-                        'q4' => str_replace([',', '%'], '', $wpData['q4'] ?? 0),
-                        'status' => $status,
+                        'q1' => $formatQuarterTarget($wpData['q1'] ?? 0),
+                        'q2' =>$formatQuarterTarget($wpData['q2'] ?? 0),
+                        'q3' =>$formatQuarterTarget($wpData['q3'] ?? 0),
+                        'q4' =>$formatQuarterTarget($wpData['q4'] ?? 0),
+                        'status' =>$status,
                         'year' => $request->year,
                         'remarks' => $wpData['remarks'] ?? null,
                         'attachments' => !empty($currentFilePaths)
@@ -283,20 +293,18 @@ public function save(Request $request, $id)
 
                     if ($isProtectedRole) {
                         if ($workplan) {
-                            $workplanData['user_id'] = $workplan->user_id;
-                            $workplanData['r_center'] = $workplan->r_center;
-                            $workplanData['department'] = $workplan->department;
+                            $workplanData['user_id'] =$workplan->user_id;
+                            $workplanData['r_center'] =$workplan->r_center;
+                            $workplanData['department'] =$workplan->department;
                         } else {
-                            $workplanData['user_id'] = $defaultUserId;
-                            $workplanData['r_center'] = $defaultRCenter;
-                            $workplanData['department'] = $defaultDepartment;
+                            $workplanData['user_id'] =$defaultUserId;
+                            $workplanData['r_center'] =$defaultRCenter;
+                            $workplanData['department'] =$defaultDepartment;
                         }
                     } else {
-                        $workplanData['user_id'] = $user->id;
-                        $workplanData['r_center'] =
-                            $user->responsibility_center;
-                        $workplanData['department'] =
-                            $user->operating_department;
+                        $workplanData['user_id'] =$user->id;
+                        $workplanData['r_center'] =$user->responsibility_center;
+                        $workplanData['department'] =$user->operating_department;
                     }
 
                     if ($workplan) {
@@ -305,10 +313,10 @@ public function save(Request $request, $id)
                         $workplan = WorkPlan::create($workplanData);
                     }
 
-                    $keptWorkplanIds[] = $workplan->id;
+                    $keptWorkplanIds[] =$workplan->id;
 
                     if (isset($wpData['financials'])) {
-                        foreach ($wpData['financials'] as $fp) {
+                        foreach ($wpData['financials'] as$fp) {
                             if (
                                 empty($fp['account_title'])
                                 && empty($fp['funds'])
@@ -318,8 +326,7 @@ public function save(Request $request, $id)
 
                             $financial = null;
 
-                            if (!empty($fp['id'])) {
-                                $financial = FinancialPlan::where(
+                            if (!empty($fp['id'])) {$financial = FinancialPlan::where(
                                     'form_id',
                                     $form->id
                                 )
@@ -343,49 +350,40 @@ public function save(Request $request, $id)
                                 'description' => $fp['description'] ?? null,
                                 'q1' => str_replace(',', '', $fp['q1'] ?? 0),
                                 'q2' => str_replace(',', '', $fp['q2'] ?? 0),
-                                'q3' => str_replace(',', '', $fp['q3'] ?? 0),
+                                'q3' => str_replace(',', '',$fp['q3'] ?? 0),
                                 'q4' => str_replace(',', '', $fp['q4'] ?? 0),
-                                'year' => $request->year,
+                                'year' =>$request->year,
                             ];
 
                             if ($isProtectedRole) {
                                 if ($financial) {
-                                    $financialData['user_id'] =
-                                        $financial->user_id;
-                                    $financialData['r_center'] =
-                                        $financial->r_center;
-                                    $financialData['department'] =
-                                        $financial->department;
+                                    $financialData['user_id'] =$financial->user_id;
+                                    $financialData['r_center'] =$financial->r_center;
+                                    $financialData['department'] =$financial->department;
                                 } else {
-                                    $financialData['user_id'] =
-                                        $workplan->user_id
+                                    $financialData['user_id'] =$workplan->user_id
                                         ?? $defaultUserId;
 
-                                    $financialData['r_center'] =
-                                        $workplan->r_center
+                                    $financialData['r_center'] =$workplan->r_center
                                         ?? $defaultRCenter;
 
-                                    $financialData['department'] =
-                                        $workplan->department
+                                    $financialData['department'] =$workplan->department
                                         ?? $defaultDepartment;
                                 }
                             } else {
-                                $financialData['user_id'] = $user->id;
-                                $financialData['r_center'] =
-                                    $user->responsibility_center;
-                                $financialData['department'] =
-                                    $user->operating_department;
+                                $financialData['user_id'] =$user->id;
+                                $financialData['r_center'] =$user->responsibility_center;
+                                $financialData['department'] =$user->operating_department;
                             }
 
                             if ($financial) {
                                 $financial->update($financialData);
                             } else {
-                                $financial = FinancialPlan::create(
-                                    $financialData
+                                $financial = FinancialPlan::create($financialData
                                 );
                             }
 
-                            $keptFinancialIds[] = $financial->id;
+                            $keptFinancialIds[] =$financial->id;
                         }
                     }
                 }
@@ -400,7 +398,7 @@ public function save(Request $request, $id)
                 ->delete();
         });
 
-        if ($request->expectsJson() || $request->ajax()) {
+        if ($request->expectsJson() ||$request->ajax()) {
             return response()->json([
                 'success' => true,
                 'message' => 'Plan saved successfully!',
@@ -412,7 +410,7 @@ public function save(Request $request, $id)
             'Plan saved successfully!'
         );
     } catch (\Exception $e) {
-        if ($request->expectsJson() || $request->ajax()) {
+        if ($request->expectsJson() ||$request->ajax()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Error: ' . $e->getMessage(),
@@ -423,58 +421,52 @@ public function save(Request $request, $id)
     }
 }
 
-public function update(Request $request, $id)
+public function update(Request $request,$id)
 {
-    $form = Form::findOrFail($id);
-    $user = auth()->user();
+    $form = Form::findOrFail($id);$user = auth()->user();
 
-    $role = strtoupper(trim((string) $user->role));
+    $role = strtoupper(trim((string)$user->role));
     $isProtectedRole = in_array($role, ['ADMIN', 'FINANCE', 'MONITOR'], true);
 
-    $status = $request->input('status', 'revised');
-    $apiEndpoint = 'http://54.255.221.225/ReceiverWFP.php';
+    $status = $request->input('status', 'revised');$apiEndpoint = 'http://54.255.221.225/ReceiverWFP.php';
 
     try {
         DB::transaction(function () use (
-            $request,
-            $form,
-            $user,
-            $isProtectedRole,
-            $status,
-            $apiEndpoint
+            $request,$form,
+            $user,$isProtectedRole,
+            $status,$apiEndpoint
         ) {
             $form->update([
                 'year' => $request->year,
                 'status' => $status,
             ]);
 
-            $common = $request->input('common_wp', []);
+            $common =$request->input('common_wp', []);
 
-            $keptWorkplanIds = [];
-            $keptFinancialIds = [];
+            $keptWorkplanIds = [];$keptFinancialIds = [];
 
-            $latestWorkplan = WorkPlan::where('form_id', $form->id)
+            $latestWorkplan = WorkPlan::where('form_id',$form->id)
                 ->orderByDesc('id')
                 ->first();
 
-            $latestFinancial = FinancialPlan::where('form_id', $form->id)
+            $latestFinancial = FinancialPlan::where('form_id',$form->id)
                 ->orderByDesc('id')
                 ->first();
 
-            $defaultUserId = $latestWorkplan->user_id
+            $defaultUserId =$latestWorkplan->user_id
                 ?? $latestFinancial?->user_id
                 ?? $form->created_by
                 ?? $user->id;
 
-            $defaultRCenter = $latestWorkplan->r_center
+            $defaultRCenter =$latestWorkplan->r_center
                 ?? $latestFinancial?->r_center
                 ?? $user->responsibility_center;
 
-            $defaultDepartment = $latestWorkplan->department
+            $defaultDepartment =$latestWorkplan->department
                 ?? $latestFinancial?->department
                 ?? $user->operating_department;
 
-            foreach ($request->input('workplans', []) as $index => $wpData) {
+            foreach ($request->input('workplans', []) as $index =>$wpData) {
                 if (
                     $status !== 'draft'
                     && empty($wpData['strategic_initiatives'])
@@ -485,15 +477,14 @@ public function update(Request $request, $id)
                 $workplan = null;
 
                 if (!empty($wpData['id'])) {
-                    $workplan = WorkPlan::where('form_id', $form->id)
+                    $workplan = WorkPlan::where('form_id',$form->id)
                         ->where('id', $wpData['id'])
                         ->first();
                 }
 
-                $currentFilePaths = $wpData['existing_attachments'] ?? [];
+                $currentFilePaths =$wpData['existing_attachments'] ?? [];
 
-                if (!is_array($currentFilePaths)) {
-                    $currentFilePaths = [];
+                if (!is_array($currentFilePaths)) {$currentFilePaths = [];
                 }
 
                 if ($request->hasFile("workplans.{$index}.attachments")) {
@@ -508,8 +499,7 @@ public function update(Request $request, $id)
                         try {
                             $response = Http::attach(
                                 'attachment_file',
-                                file_get_contents($file->getRealPath()),
-                                $fileName
+                                file_get_contents($file->getRealPath()),$fileName
                             )->post($apiEndpoint);
 
                             if (!$response->successful()) {
@@ -519,7 +509,7 @@ public function update(Request $request, $id)
                                 );
                             }
 
-                            $currentFilePaths[] = 'uploads/' . $fileName;
+                            $currentFilePaths[] = 'uploads/' .$fileName;
                         } catch (\Exception $e) {
                             throw new \Exception(
                                 'ReceiverWFP Error: ' . $e->getMessage()
@@ -528,9 +518,18 @@ public function update(Request $request, $id)
                     }
                 }
 
-                $unitType = $wpData['unit_type'] ?? 'number';
+                $unitType =$wpData['unit_type'] ?? 'number';
                 $isPercentage = ($unitType === 'percent'
-                    || (isset($wpData['percentage']) && (int) $wpData['percentage'] === 1)) ? 1 : 0;
+                    || (isset($wpData['percentage']) && (int)$wpData['percentage'] === 1)) ? 1 : 0;
+
+                $formatQuarterTarget = function ($val) use ($isPercentage) {
+                    $clean = trim(str_replace(',', '', (string) ($val ?? '0')));
+                    if ($clean === '') {
+                        return $isPercentage ? '0%' : 0;
+                    }
+                    $numericPart = rtrim($clean, '%');
+                    return $isPercentage ? $numericPart . '%' :$numericPart;
+                };
 
                 $workplanData = [
                     'form_id' => $form->id,
@@ -548,11 +547,11 @@ public function update(Request $request, $id)
                         $wpData['success_indicator'] ?? null,
                     'unit_type' => $unitType,
                     'percentage' => $isPercentage,
-                    'q1' => str_replace([',', '%'], '', $wpData['q1'] ?? 0),
-                    'q2' => str_replace([',', '%'], '', $wpData['q2'] ?? 0),
-                    'q3' => str_replace([',', '%'], '', $wpData['q3'] ?? 0),
-                    'q4' => str_replace([',', '%'], '', $wpData['q4'] ?? 0),
-                    'status' => $status,
+                    'q1' => $formatQuarterTarget($wpData['q1'] ?? 0),
+                    'q2' =>$formatQuarterTarget($wpData['q2'] ?? 0),
+                    'q3' =>$formatQuarterTarget($wpData['q3'] ?? 0),
+                    'q4' =>$formatQuarterTarget($wpData['q4'] ?? 0),
+                    'status' =>$status,
                     'year' => $request->year,
                     'remarks' => $wpData['remarks'] ?? null,
                     'attachments' => !empty($currentFilePaths)
@@ -562,20 +561,18 @@ public function update(Request $request, $id)
 
                 if ($isProtectedRole) {
                     if ($workplan) {
-                        $workplanData['user_id'] = $workplan->user_id;
-                        $workplanData['r_center'] = $workplan->r_center;
-                        $workplanData['department'] = $workplan->department;
+                        $workplanData['user_id'] =$workplan->user_id;
+                        $workplanData['r_center'] =$workplan->r_center;
+                        $workplanData['department'] =$workplan->department;
                     } else {
-                        $workplanData['user_id'] = $defaultUserId;
-                        $workplanData['r_center'] = $defaultRCenter;
-                        $workplanData['department'] = $defaultDepartment;
+                        $workplanData['user_id'] =$defaultUserId;
+                        $workplanData['r_center'] =$defaultRCenter;
+                        $workplanData['department'] =$defaultDepartment;
                     }
                 } else {
-                    $workplanData['user_id'] = $user->id;
-                    $workplanData['r_center'] =
-                        $user->responsibility_center;
-                    $workplanData['department'] =
-                        $user->operating_department;
+                    $workplanData['user_id'] =$user->id;
+                    $workplanData['r_center'] =$user->responsibility_center;
+                    $workplanData['department'] =$user->operating_department;
                 }
 
                 if ($workplan) {
@@ -584,98 +581,8 @@ public function update(Request $request, $id)
                     $workplan = WorkPlan::create($workplanData);
                 }
 
-                $keptWorkplanIds[] = $workplan->id;
+                
 
-                foreach ($wpData['financials'] ?? [] as $fp) {
-                    if (
-                        empty($fp['account_title'])
-                        && empty($fp['funds'])
-                    ) {
-                        continue;
-                    }
-
-                    $financial = null;
-
-                    if (!empty($fp['id'])) {
-                        $financial = FinancialPlan::where(
-                            'form_id',
-                            $form->id
-                        )
-                            ->where('id', $fp['id'])
-                            ->first();
-                    }
-
-                    $financialData = [
-                        'form_id' => $form->id,
-                        'workplan_id' => $workplan->id,
-                        'funds' => $fp['funds'] ?? null,
-                        'programs' => $common['major_program'] ?? null,
-                        'expense_class' => $fp['expense_class'] ?? null,
-                        'projects' =>
-                            $wpData['strategic_initiatives'] ?? null,
-                        'account_title' => $fp['account_title'] ?? null,
-                        'activity' => $fp['activity'] ?? null,
-                        'description' => $fp['description'] ?? null,
-                        'q1' => str_replace(',', '', $fp['q1'] ?? 0),
-                        'q2' => str_replace(',', '', $fp['q2'] ?? 0),
-                        'q3' => str_replace(',', '', $fp['q3'] ?? 0),
-                        'q4' => str_replace(',', '', $fp['q4'] ?? 0),
-                        'year' => $request->year,
-                    ];
-
-                    if ($isProtectedRole) {
-                        if ($financial) {
-                            $financialData['user_id'] = $financial->user_id;
-                            $financialData['r_center'] = $financial->r_center;
-                            $financialData['department'] =
-                                $financial->department;
-                        } else {
-                            $financialData['user_id'] =
-                                $workplan->user_id ?? $defaultUserId;
-
-                            $financialData['r_center'] =
-                                $workplan->r_center ?? $defaultRCenter;
-
-                            $financialData['department'] =
-                                $workplan->department ?? $defaultDepartment;
-                        }
-                    } else {
-                        $financialData['user_id'] = $user->id;
-                        $financialData['r_center'] =
-                            $user->responsibility_center;
-                        $financialData['department'] =
-                            $user->operating_department;
-                    }
-
-                    if ($financial) {
-                        $financial->update($financialData);
-                    } else {
-                        $financial = FinancialPlan::create($financialData);
-                    }
-
-                    $keptFinancialIds[] = $financial->id;
-                }
-            }
-
-            $form->workPlans()
-                ->whereNotIn('id', $keptWorkplanIds)
-                ->delete();
-
-            $form->financialPlans()
-                ->whereNotIn('id', $keptFinancialIds)
-                ->delete();
-        });
-
-        return redirect()
-            ->route('workplan.list')
-            ->with('success', 'Plan updated successfully!');
-    } catch (\Exception $e) {
-        return redirect()
-            ->back()
-            ->withInput()
-            ->with('error', 'Error occurred: ' . $e->getMessage());
-    }
-}
 
 
 
